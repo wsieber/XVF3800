@@ -21,7 +21,8 @@ same speech-to-text engine the Assist pipelines use.
 5. **Transcription.** The clip goes to `POST <ha_url>/api/stt/<stt_engine>` as 16 kHz 16-bit mono PCM, from a separate
    task so the main loop keeps running. The local OpenAI-compatible engine answers in 130–340 ms.
 6. **Matching.** The transcript is normalised (lower case, punctuation dropped, "ok" read as "okay", and "okay now
-   boo" read as "okay nabu", along with "who", "wu", "lou" and a few other second halves) and every run of
+   boo" read as "okay nabu", along with "who", "wu", "lou" and a few other second halves, and "starkman" or "stark,
+   ma'am" read as "star command") and every run of
    neighbouring words is compared with each enabled wake word, spaces removed, by edit distance. The score is
    1 − distance / length, so "Okay, Abu." scores 0.88 against Okay Nabu and "Elfrid." 0.67 against Alfred.
 7. **Verdict**, with `match_threshold` 0.65:
@@ -136,6 +137,9 @@ REJECT 'Computer' score=0.00 heard='India.' (264 ms, 1.8s clip, peak 327 x32.0) 
   November 2026: Frederick and Alfred were retired for Star Command (0.98, window 7). In its first day on both units
   every false fire it had (TV and room talk, about one an hour in the evening) was rejected, and no false wake got
   through. Its real misses were speech-to-text ones from a distance ("Starkman.", "Start now.").
+  From 2026-11-12 "starkman", "starkmann" and "starkmen", and "stark" followed by man, ma'am, mam or men, are read as
+  "star command" and score 1.00, after "Starkman." (0.64) cost real wakes on both XVF3800s and the Echo. "Start now."
+  is left alone, since it is ordinary speech; "Tony Stark." still scores 0.36.
 - **Speech-to-text inventions.** On noise the local engine sometimes returns text that was never said
   ("Transcribe audio to text (language: en).", "是的。"). These score near zero and are rejected.
 - **Rejected clips are labelled false triggers** from the real room, useful as negatives for the next training run.
