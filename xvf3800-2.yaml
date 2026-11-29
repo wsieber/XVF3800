@@ -8,11 +8,17 @@ packages:
   common: !include xvf3800/common.yaml
 
 micro_wake_word:
+  # No VAD gate from 2026-11-27, as on respeaker-xvf3800: at 0.5 it blocked about half the Frederick
+  # calls there, and a day without it gave no false fires; the speech-to-text check still drops any.
+  vad: !remove
   models:
     # Star Command, Wake Word Studio 2026-11-10 00:58 UTC run (75k/50k), local and unpublished, at the
     # usual 0.98 and window 7 (manifest 0.96/6). Kept 2026-11-11 after a day's trial: no false wakes seen,
     # the speech-to-text check rejected every false fire. Frederick and Alfred were retired for it.
-    - model: .esphome/test_models/star_command_20261110/star_command.json
+    # Trial since 2026-11-12 on both XVF3800s: the 2026-11-11 21:14 UTC retrain as "Star Come And" (newer
+    # Studio, 75k/80k, sha256 2afea52c…), still named Star Command. 0.98/7 at first; from 2026-11-13 the
+    # Studio's own calibration, 0.94 and window 5, set in the local star_command.json.
+    - model: .esphome/test_models/star_command_20261111/star_command.json
       id: star_command
     # Back in place of Okay Batman, now that the speech-to-text check drops its false fires:
     # Computerv3, the 2026-10-26 retrain (custom negatives); computer.json is the older 10-24 run.
@@ -23,3 +29,9 @@ micro_wake_word:
     # 0.98 and window 7. Chosen over the 11-03 run, which also cross-fired on other words.
     - model: .esphome/test_models/are_two_20261102/are_two.json
       id: are_two
+    # Trial, local and unpublished: Frederick, Wake Word Studio 2026-11-25 16:08 UTC run
+    # (75k/80k, sha256 d86bc5c4…, Studio score 0.053, the best yet), at the Studio's 0.98 and window 5.
+    # 0.96 from 2026-11-27 (window still 5), as on respeaker-xvf3800: most real calls score 0.96-0.97.
+    - model: .esphome/test_models/frederick_20261125/frederick.json
+      id: frederick
+      probability_cutoff: 0.96
