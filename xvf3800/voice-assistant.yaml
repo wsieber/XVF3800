@@ -47,6 +47,15 @@ switch:
     entity_category: config
     optimistic: true
     restore_mode: RESTORE_DEFAULT_ON
+  # When on, the wake greeting is the communicator page clip instead of the time-of-day
+  # good morning/afternoon/evening (as on the Satellite1s). Flip it off to restore them.
+  - platform: template
+    id: communicator_greeting
+    name: Communicator greeting
+    icon: "mdi:voicemail"
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
   # Beam Lock. When on, the XVF3800 beam is pinned to the wake-word direction
   # for the duration of command capture (released on STT VAD end). Off by default
   # because fixed-beam mode is a behavioural change worth opting into deliberately.
@@ -473,7 +482,12 @@ script:
                             # afternoon, 6pm-midnight evening. Wake words in female_wake_words
                             # (matched on the manifest's wake_word phrase) get the _f set. The
                             # plain chime until the clock has synced after boot.
+                            # The communicator page clip instead, while that switch is on.
                             sound_file: !lambda |-
+                              if (id(communicator_greeting).state) {
+                                ESP_LOGI("greeting", "wake word '%s' -> communicator page", wake_word.c_str());
+                                return std::string("communicator_page_sound");
+                              }
                               auto now = id(homeassistant_time).now();
                               if (!now.is_valid())
                                 return std::string("wake_word_triggered_sound");

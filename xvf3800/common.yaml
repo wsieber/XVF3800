@@ -68,6 +68,9 @@ audio_file:
     file: sounds/afternoon_f.mp3
   - id: wake_good_evening_f_sound
     file: sounds/evening_f.mp3
+  # Played instead of the greetings above while the Communicator greeting switch is on.
+  - id: communicator_page_sound
+    file: sounds/communicator_page.mp3
 
 wake_verify:
   id: wake_verifier
