@@ -1,0 +1,67 @@
+# xvf3800-2 (.169) on formatBCE's new combined repo, stock, to try Home Assistant 2026.12's
+# next-generation voice (Voice Support verifies the wake word; no wake sound, so the command follows
+# the wake word in one breath). Trial from 2026-12-04 (.169 from the same day, copied from respeaker-xvf3800-nextgen.yaml). Build with ESPHome 2026.12 (.venv-2026.12).
+#
+# Same device name, so Home Assistant keeps the device. Okay Nabu only (Voice Support verifies only Okay
+# Nabu, Hey Jarvis and Hey Mycroft, and any other enabled wake word turns verification off). From
+# 2026-12-04 also Yo Frederick and Star Command, with our own build of the app (below). None of our
+# customizations: no greetings, communicator, speech-to-text check (wake_verify) or other custom words.
+# To go back, flash xvf3800-2.yaml with .venv (ESPHome 2026.9.1).
+
+substitutions:
+  name: xvf3800-2
+  friendly_name: ReSpeaker XVF3800 2
+  respeaker_lite_ref: 2026.12.4
+
+packages:
+  respeaker:
+    url: https://github.com/formatBCE/Respeaker-ESPHome-integration
+    ref: ${respeaker_lite_ref}
+    refresh: 1d
+    files:
+      - config/common/respeaker-xvf-satellite-base.yaml
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+# The device has always connected to Home Assistant without API encryption; keep it that way so the
+# existing Home Assistant entry still connects.
+api:
+  encryption: !remove
+
+ota:
+  - platform: esphome
+    id: ota_esphome
+    password: !secret ota_password
+
+# DEBUG compiled in for the log captures (they raise the level at runtime); micro_wake_word and
+# voice_assistant at DEBUG show detections, verdicts and rejections.
+logger:
+  level: DEBUG
+  initial_level: INFO
+  logs:
+    micro_wake_word: DEBUG
+    voice_assistant: DEBUG
+
+# From 2026-12-04: Yo Frederick, checked by our own build of the Voice Support app on .246
+# (voice-support-local:custom-words, which adds entries for our words to the app's wake.yaml).
+# Same local model as on the other units. 0.94 as there when nothing checks it; 0.80 while Home
+# Assistant checks the wake word, as the stock words also go lower then.
+micro_wake_word:
+  models:
+    - model: .esphome/test_models/yo_frederick_20261130/yo_frederick.json
+      id: yo_frederick
+      probability_cutoff: 0.94
+    # From 2026-12-04, the same way: Star Command (2026-11-11 retrain, 0.94/5 in its local manifest), as
+    # on the other units. Are Two was tried the same day and dropped.
+    - model: .esphome/test_models/star_command_20261111/star_command.json
+      id: star_command
+
+script:
+  - id: !extend apply_wake_word_sensitivity
+    then:
+      - lambda: |-
+          const bool checked = id(va).is_wake_word_audio_active() && !ringing;
+          id(yo_frederick).set_probability_cutoff(checked ? 204 : 240);  // 0.80 : 0.94
+          id(star_command).set_probability_cutoff(checked ? 204 : 240);  // 0.80 : 0.94

@@ -1,0 +1,89 @@
+diff --git a/voice_support/voice/ctc_wake.py b/voice_support/voice/ctc_wake.py
+index 4a3ceb5..4e2f905 100644
+--- a/voice_support/voice/ctc_wake.py
++++ b/voice_support/voice/ctc_wake.py
+@@ -95,6 +95,17 @@ WAKE_WORDS: dict[str, WakeWordCtc] = {
+         ),
+         threshold=1.2,
+     ),
++    # Local addition, not upstream: our own model on respeaker-xvf3800. The
++    # threshold is hey_mycroft's, untuned.
++    "yo_frederick": WakeWordCtc(
++        spellings=("yo frederick", "yo fredrick", "yo frederic", "yo fred"),
++        threshold=1.2,
++    ),
++    # Local addition, not upstream, as yo_frederick.
++    "star_command": WakeWordCtc(
++        spellings=("star command", "star commander", "star comand", "starcommand"),
++        threshold=1.2,
++    ),
+ }
+ 
+ PLACE_AFTER_SECONDS = 0.3
+diff --git a/voice_support/wake.yaml b/voice_support/wake.yaml
+index fdb3122..3665bea 100644
+--- a/voice_support/wake.yaml
++++ b/voice_support/wake.yaml
+@@ -391,3 +391,62 @@ wake_words:
+     thresholds:
+       theta_prefix: 1.2
+       theta_competitor: 0.15
++
++  # Local addition, not upstream: our own microWakeWord model (Wake Word
++  # Studio 2026-11-30 run) on respeaker-xvf3800. Thresholds are the defaults,
++  # calibrated on "okay nabu"; to be tuned from real calls.
++  yo_frederick:
++    model: en_US-rhasspy
++    description: Yo Frederick
++    names:
++      - yo frederick
++    phrases:
++      - yo frederick
++    # Three syllables (the lexicon's "FRED-er-ick") and two ("FRED-rick").
++    pronunciations:
++      frederick:
++        - f ɹ ˈɛ d ɚ ɪ k
++        - f ɹ ˈɛ d ɹ ɪ k
++    # Neighbours of "frederick" and of "yo". "Yo Fred" and a bare "Frederick"
++    # are deliberately not here: whether they should count is for the
++    # calls to show.
++    confusables:
++      - yo broderick
++      - yo roderick
++      - yo derrick
++      - yo eric
++      - yo federal
++      - yo frederica
++      - yo federica
++      - yo freddie
++      - you frederick
++      - joe frederick
++      - so frederick
++      - no frederick
++
++  # Local addition, not upstream: our own microWakeWord model (Wake Word
++  # Studio 2026-11-11 "Star Come And" retrain) on respeaker-xvf3800. Default
++  # thresholds, to be tuned from real calls.
++  star_command:
++    model: en_US-rhasspy
++    description: Star Command
++    names:
++      - star command
++    phrases:
++      - star command
++    # The lexicon's "kuh-MAND", plus a full "come" vowel and a dropped final d.
++    pronunciations:
++      command:
++        - k ə m ˈæ n d
++        - k ʌ m ˈæ n d
++        - k ə m ˈæ n
++    confusables:
++      - start command
++      - stark command
++      - store command
++      - star comment
++      - star commend
++      - star commando
++      - car command
++      - star man
++      - starship command

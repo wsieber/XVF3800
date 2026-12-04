@@ -10,3 +10,4 @@ __pycache__/
 
 # Other devices managed from this directory (not part of the XVF3800 setup)
 /respeaker-satellite.yaml
+/.venv-2026.12/
