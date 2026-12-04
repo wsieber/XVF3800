@@ -20,18 +20,15 @@ micro_wake_word:
     # Studio's own calibration, 0.94 and window 5, set in the local star_command.json.
     - model: .esphome/test_models/star_command_20261111/star_command.json
       id: star_command
-    # Back in place of Okay Batman, now that the speech-to-text check drops its false fires:
-    # Computerv3, the 2026-10-26 retrain (custom negatives); computer.json is the older 10-24 run.
-    - model: https://raw.githubusercontent.com/wsieber/microwakewords/main/computerv3esp32.json
-      id: computer
-      probability_cutoff: 0.92
     # Trial, local and unpublished: Are Two (R2), Wake Word Studio 2026-11-02 21:22 run, at the usual
     # 0.98 and window 7. Chosen over the 11-03 run, which also cross-fired on other words.
     - model: .esphome/test_models/are_two_20261102/are_two.json
       id: are_two
-    # Trial, local and unpublished: Frederick, Wake Word Studio 2026-11-25 16:08 UTC run
-    # (75k/80k, sha256 d86bc5c4…, Studio score 0.053, the best yet), at the Studio's 0.98 and window 5.
-    # 0.96 here from 2026-11-26 (window still 5): 15 of 23 calls on its first day scored exactly 0.98.
-    - model: .esphome/test_models/frederick_20261125/frederick.json
-      id: frederick
-      probability_cutoff: 0.96
+    # Trial from 2026-11-30, local and unpublished: Yo Frederick, Wake Word Studio 2026-11-30 21:36 UTC
+    # run (75k/80k, sha256 ea75b98d…, Studio score 0.145 against Frederick's 0.053), at the Studio's
+    # 0.98 and window 5. Offline it also fires on "Yo Fred" and plain "Frederick".
+    # 0.94 from 2026-12-01 (window still 5): all 8 calls in the first round scored exactly 0.98 and a
+    # few were missed. Computer and Frederick were removed the same day to free flash (96.3% full).
+    - model: .esphome/test_models/yo_frederick_20261130/yo_frederick.json
+      id: yo_frederick
+      probability_cutoff: 0.94
