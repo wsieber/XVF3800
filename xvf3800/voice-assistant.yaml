@@ -348,6 +348,9 @@ voice_assistant:
     # Safety-net unlock: covers paths where on_stt_vad_end never fired
     # (pipeline error mid-capture, abort, etc.). Idempotent.
     - lambda: id(respeaker).unlock_beam();
+    # ESPHome race: a run-end arriving while the mic is still stopping after VAD end leaves the
+    # assistant stuck in AWAITING_RESPONSE (LEDs stay lit until reboot). See va_run_end_fix.h.
+    - lambda: wake_verify::VaRunEndFix::apply(id(va));
     - wait_until:
         not:
           voice_assistant.is_running:
@@ -471,47 +474,61 @@ script:
                         switch.is_on: beam_lock_enabled
                       then:
                         - lambda: id(respeaker).lock_beam();
+                  # Command cache (wake_verify command_microphone, respeaker-xvf3800 only): the command
+                  # spoken since the wake was detected is buffered, so skip the greeting and hand it to the
+                  # voice assistant ahead of the live audio. Say the wake word and command in one breath.
                   - if:
                       condition:
-                        switch.is_on: wake_sound
+                        lambda: return id(wake_verifier).has_command_audio();
                       then:
-                        - script.execute:
-                            id: play_sound
-                            priority: true
-                            # Satellite1 time-of-day greeting: midnight-noon morning, noon-6pm
-                            # afternoon, 6pm-midnight evening. Wake words in female_wake_words
-                            # (matched on the manifest's wake_word phrase) get the _f set. The
-                            # plain chime until the clock has synced after boot.
-                            # The communicator page clip instead, while that switch is on.
-                            sound_file: !lambda |-
-                              if (id(communicator_greeting).state) {
-                                ESP_LOGI("greeting", "wake word '%s' -> communicator page", wake_word.c_str());
-                                return std::string("communicator_page_sound");
-                              }
-                              auto now = id(homeassistant_time).now();
-                              if (!now.is_valid())
-                                return std::string("wake_word_triggered_sound");
-                              static const char *const FEMALE_WAKE_WORDS[] = {${female_wake_words}};
-                              bool female = false;
-                              for (const char *w : FEMALE_WAKE_WORDS)
-                                female = female || wake_word == w;
-                              const char *part = now.hour < 12 ? "morning"
-                                               : now.hour < 18 ? "afternoon"
-                                                               : "evening";
-                              ESP_LOGI("greeting", "wake word '%s' -> %s %s", wake_word.c_str(),
-                                       part, female ? "female" : "male");
-                              return std::string("wake_good_") + part + (female ? "_f" : "") + "_sound";
-                        # A spoken greeting runs about a second, and a mic opened under it
-                        # transcribes it ("Good morning.") as the query. Listen once it has
-                        # finished, capped in case it never starts.
-                        - delay: 300ms
-                        - wait_until:
-                            condition:
-                              not:
-                                media_player.is_announcing: external_media_player
-                            timeout: 4s
-                  - voice_assistant.start:
-                      wake_word: !lambda return wake_word;
+                        - lambda: |-
+                            id(va).set_prefill([](ring_buffer::RingBuffer *rb) { id(wake_verifier).write_command_audio(rb); });
+                        - logger.log:
+                            level: INFO
+                            format: "Wake word '%s': using the cached command, no greeting"
+                            args: [wake_word.c_str()]
+                        - voice_assistant.start:
+                            wake_word: !lambda return wake_word;
+                      else:
+                      - if:
+                          condition:
+                            switch.is_on: wake_sound
+                          then:
+                            - script.execute:
+                                id: play_sound
+                                priority: true
+                                # Satellite1 time-of-day greeting: midnight-noon morning, noon-6pm
+                                # afternoon, 6pm-midnight evening. Wake words in female_wake_words
+                                # (matched on the manifest's wake_word phrase) get the _f set. The
+                                # plain chime until the clock has synced after boot.
+                                # The communicator page clip instead, while that switch is on.
+                                sound_file: !lambda |-
+                                  if (id(communicator_greeting).state) {
+                                    ESP_LOGI("greeting", "wake word '%s' -> communicator page", wake_word.c_str());
+                                    return std::string("communicator_page_sound");
+                                  }
+                                  auto now = id(homeassistant_time).now();
+                                  if (!now.is_valid())
+                                    return std::string("wake_word_triggered_sound");
+                                  // The _f set is not in flash from 2026-12-14 (see common.yaml).
+                                  const bool female = false;
+                                  const char *part = now.hour < 12 ? "morning"
+                                                   : now.hour < 18 ? "afternoon"
+                                                                   : "evening";
+                                  ESP_LOGI("greeting", "wake word '%s' -> %s %s", wake_word.c_str(),
+                                           part, female ? "female" : "male");
+                                  return std::string("wake_good_") + part + (female ? "_f" : "") + "_sound";
+                            # A spoken greeting runs about a second, and a mic opened under it
+                            # transcribes it ("Good morning.") as the query. Listen once it has
+                            # finished, capped in case it never starts.
+                            - delay: 300ms
+                            - wait_until:
+                                condition:
+                                  not:
+                                    media_player.is_announcing: external_media_player
+                                timeout: 4s
+                      - voice_assistant.start:
+                          wake_word: !lambda return wake_word;
 
   # Script executed when we want to play sounds on the device.
   - id: play_sound

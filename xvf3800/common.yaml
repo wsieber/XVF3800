@@ -21,7 +21,7 @@ external_components:
   - source:
       type: local
       path: components
-    components: [wake_verify]
+    components: [wake_verify, voice_assistant]
 
 packages:
   respeaker:
@@ -62,12 +62,8 @@ audio_file:
     file: sounds/afternoon.mp3
   - id: wake_good_evening_sound
     file: sounds/evening.mp3
-  - id: wake_good_morning_f_sound
-    file: sounds/morning_f.mp3
-  - id: wake_good_afternoon_f_sound
-    file: sounds/afternoon_f.mp3
-  - id: wake_good_evening_f_sound
-    file: sounds/evening_f.mp3
+  # The _f (female) set was dropped 2026-12-14 to fit six custom wake words in flash; every word
+  # now gets the set above when the Communicator greeting switch is off.
   # Played instead of the greetings above while the Communicator greeting switch is on.
   - id: communicator_page_sound
     file: sounds/communicator_page.mp3

@@ -4,6 +4,7 @@
 #
 # Same device name, so Home Assistant keeps the device. Okay Nabu only (Voice Support verifies only Okay
 # Nabu, Hey Jarvis and Hey Mycroft, and any other enabled wake word turns verification off). From
+# 2026-12-10 Kenobi and Hey Mycroft are removed and Hey Fred added. From
 # 2026-12-04 also Yo Frederick and Star Command, with our own build of the app (below). None of our
 # customizations: no greetings, communicator, speech-to-text check (wake_verify) or other custom words.
 # To go back, flash respeaker-xvf3800.yaml with .venv (ESPHome 2026.9.1).
@@ -50,6 +51,10 @@ logger:
 # Assistant checks the wake word, as the stock words also go lower then (its calls scored 0.98).
 micro_wake_word:
   models:
+    # From 2026-12-10: Kenobi and Hey Mycroft (from the base package) removed; nobody used them, and
+    # they made room for Hey Fred.
+    - id: !remove kenobi
+    - id: !remove hey_mycroft
     - model: .esphome/test_models/yo_frederick_20261130/yo_frederick.json
       id: yo_frederick
       probability_cutoff: 0.94
@@ -57,11 +62,68 @@ micro_wake_word:
     # on the other units. Are Two was tried the same day and dropped.
     - model: .esphome/test_models/star_command_20261111/star_command.json
       id: star_command
+    # From 2026-12-09: Hey Frederick (Wake Word Studio 2026-12-08 run; Studio 0.98/5, recall 0.988 at
+    # 0.10 false accepts/hour), at the Studio's 0.98 when nothing checks it, 0.80 while Home Assistant
+    # checks it (added to the Voice Support app on .246 the same day). Fits with everything else (flash 91%).
+    - model: .esphome/test_models/hey_frederick_20261208/hey_frederick.json
+      id: hey_frederick
+      probability_cutoff: 0.98
+    # From 2026-12-10: Hey Fred (Wake Word Studio 2026-12-09 run; Studio 0.99/5, recall 0.993 at 0.21
+    # false accepts/hour; test AUC 0.049, frr 3.8% with no false accepts at 0.78), at 0.96 when nothing
+    # checks it (lowered from the Studio 0.99 on 12-10: it stopped responding at ~10 ft), 0.80 while
+    # Home Assistant checks it (added to the Voice Support app on .246 on 12-10).
+    - model: .esphome/test_models/hey_fred_20261209/hey_fred.json
+      id: hey_fred
+      probability_cutoff: 0.96
+    # From 2026-12-11: Hey Uncle Fred (Wake Word Studio 2026-12-11 run; Studio
+    # 0.98/5, recall 0.980 at 0.10 false accepts/hour; test AUC 0.110, frr 9.8% with no false accepts
+    # at 0.95). 0.96 when nothing checks it (as Hey Fred, which missed at ~10 ft at 0.99), 0.80 while
+    # Home Assistant checks it (added to the Voice Support app on .246 the same day; no misses at
+    # any distance in a day on .183).
+    - model: .esphome/test_models/hey_uncle_fred_20261211/hey_uncle_fred.json
+      id: hey_uncle_fred
+      probability_cutoff: 0.96
+    # From 2026-12-12: Spock (Wake Word Studio 2026-12-11 run; Studio 0.93/5, recall 0.993 at 0
+    # false accepts/hour on validation, test AUC 0.471 with 0.75 false accepts/hour at 0.96). Worked
+    # well in a day of testing on .169; Home Assistant checks it (Voice Support on .246 from 12-12).
+    - model: .esphome/test_models/spock_20261211/spock.json
+      id: spock
+      probability_cutoff: 0.96
 
 script:
-  - id: !extend apply_wake_word_sensitivity
+  # From 2026-12-10 the base package's script is replaced rather than extended: it also sets Hey
+  # Mycroft's cutoffs, and Hey Mycroft is removed above. Same Okay Nabu / Hey Jarvis cutoffs as the
+  # base package (formatBCE 2026.12.4); re-check them against it after a ref bump.
+  - id: !remove apply_wake_word_sensitivity
+  - id: apply_wake_word_sensitivity
+    parameters:
+      ringing: bool
     then:
       - lambda: |-
+          const StringRef sensitivity = id(wake_word_sensitivity).current_option();
           const bool checked = id(va).is_wake_word_audio_active() && !ringing;
+          if (checked) {
+            uint8_t cutoff = 102;                         // 0.40
+            if (sensitivity == "Slightly sensitive") {
+              cutoff = 128;                               // 0.50
+            } else if (sensitivity == "Very sensitive") {
+              cutoff = 77;                                // 0.30
+            }
+            id(okay_nabu).set_probability_cutoff(cutoff);
+            id(hey_jarvis).set_probability_cutoff(cutoff);
+          } else if (sensitivity == "Slightly sensitive") {
+            id(okay_nabu).set_probability_cutoff(217);    // 0.85
+            id(hey_jarvis).set_probability_cutoff(247);   // 0.97
+          } else if (sensitivity == "Moderately sensitive") {
+            id(okay_nabu).set_probability_cutoff(176);    // 0.69
+            id(hey_jarvis).set_probability_cutoff(235);   // 0.92
+          } else if (sensitivity == "Very sensitive") {
+            id(okay_nabu).set_probability_cutoff(143);    // 0.56
+            id(hey_jarvis).set_probability_cutoff(212);   // 0.83
+          }
           id(yo_frederick).set_probability_cutoff(checked ? 204 : 240);  // 0.80 : 0.94
           id(star_command).set_probability_cutoff(checked ? 204 : 240);  // 0.80 : 0.94
+          id(hey_frederick).set_probability_cutoff(checked ? 204 : 250);  // 0.80 : 0.98
+          id(hey_fred).set_probability_cutoff(checked ? 204 : 245);  // 0.80 : 0.96
+          id(hey_uncle_fred).set_probability_cutoff(checked ? 204 : 245);  // 0.80 : 0.96
+          id(spock).set_probability_cutoff(checked ? 204 : 245);  // 0.80 : 0.96

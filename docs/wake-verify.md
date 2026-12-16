@@ -140,6 +140,8 @@ REJECT 'Computer' score=0.00 heard='India.' (264 ms, 1.8s clip, peak 327 x32.0) 
   From 2026-11-12 "starkman", "starkmann" and "starkmen", and "stark" followed by man, ma'am, mam or men, are read as
   "star command" and score 1.00, after "Starkman." (0.64) cost real wakes on both XVF3800s and the Echo. "Start now."
   is left alone, since it is ordinary speech; "Tony Stark." still scores 0.36.
+  Star Command was removed from both units on 2026-12-16 (the Starkman reading stays, harmlessly) and Are Two came
+  back. "R2", "R2-D2", "R 2" and "Are 2" are read as "are two" and score 1.00; "Are too." scores 0.83.
 - **Speech-to-text inventions.** On noise the local engine sometimes returns text that was never said
   ("Transcribe audio to text (language: en).", "是的。"). These score near zero and are rejected.
 - **Rejected clips are labelled false triggers** from the real room, useful as negatives for the next training run.

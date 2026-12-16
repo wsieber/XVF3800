@@ -2,6 +2,7 @@
 
 #include "esphome/components/micro_wake_word/micro_wake_word.h"
 #include "esphome/components/microphone/microphone_source.h"
+#include "esphome/components/ring_buffer/ring_buffer.h"
 #include "esphome/core/automation.h"
 #include "esphome/core/component.h"
 
@@ -25,6 +26,8 @@ class WakeVerify : public Component {
   float get_setup_priority() const override { return setup_priority::AFTER_WIFI; }
 
   void set_microphone_source(microphone::MicrophoneSource *source) { this->microphone_source_ = source; }
+  void set_command_source(microphone::MicrophoneSource *source) { this->command_source_ = source; }
+  void set_command_lead_ms(uint32_t ms) { this->command_lead_ms_ = ms; }
   void set_micro_wake_word(micro_wake_word::MicroWakeWord *mww) { this->micro_wake_word_ = mww; }
   void set_mode(uint8_t mode) { this->mode_ = static_cast<Mode>(mode); }
   void set_ha_url(const std::string &url) { this->ha_url_ = url; }
@@ -44,6 +47,12 @@ class WakeVerify : public Component {
   void check(const std::string &wake_word);
 
   /// Best fuzzy match (0-1) of phrase against any run of neighbouring words in transcript.
+  /// Command cache: true if audio from the latest wake's detection onward is held and fresh.
+  bool has_command_audio();
+  /// Write the cached command (detection minus command_lead, up to now) into the voice assistant's
+  /// buffer, once. Run from the voice assistant's prefill hook.
+  void write_command_audio(ring_buffer::RingBuffer *out);
+
   static float match_score(const std::string &transcript, const std::string &phrase);
 
  protected:
@@ -58,6 +67,7 @@ class WakeVerify : public Component {
   /// Transcribe the buffered audio. False if speech-to-text failed; `reason` says why.
   bool transcribe_(std::string &text, uint32_t &elapsed_ms, int32_t &peak, float &clip_s, std::string &reason);
   void on_audio_(const std::vector<uint8_t> &data);
+  void on_command_audio_(const std::vector<uint8_t> &data);
   size_t snapshot_(int16_t *out, size_t max_samples);
   bool is_skipped_(const std::string &wake_word) const;
 
@@ -82,6 +92,16 @@ class WakeVerify : public Component {
   size_t ring_write_{0};
   bool ring_full_{false};
   SemaphoreHandle_t ring_lock_{nullptr};
+
+  // Command cache: a longer ring of the voice assistant's channel, and where the latest wake was detected.
+  microphone::MicrophoneSource *command_source_{nullptr};
+  uint32_t command_lead_ms_{0};
+  int16_t *cmd_ring_{nullptr};
+  size_t cmd_samples_{0};
+  uint32_t cmd_total_{0};  // Samples ever written; wraps, only differences are used.
+  uint32_t cmd_mark_{0};
+  uint32_t cmd_mark_time_{0};
+  bool cmd_mark_valid_{false};
 
   std::atomic<bool> busy_{false};
   Job *pending_job_{nullptr};

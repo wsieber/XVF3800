@@ -25,6 +25,10 @@ static const uint32_t TASK_STACK_SIZE = 8192;
 // Clips are boosted to this peak (-6 dBFS), by at most MAX_GAIN so near-silence stays quiet.
 static const int32_t TARGET_PEAK = 16384;
 static const float MAX_GAIN = 32.0f;
+// Command cache: covers the decision timeout plus the command's start with room to spare. A mark older than
+// MAX_MARK_AGE_MS is stale (the voice assistant never started for that wake).
+static const uint32_t COMMAND_BUFFER_MS = 6000;
+static const uint32_t MAX_MARK_AGE_MS = 5000;
 
 static float clip_gain(int32_t peak) {
   if (peak <= 0)
@@ -44,6 +48,16 @@ void WakeVerify::setup() {
     return;
   }
   this->microphone_source_->add_data_callback([this](const std::vector<uint8_t> &data) { this->on_audio_(data); });
+  if (this->command_source_ != nullptr) {
+    this->cmd_samples_ = SAMPLE_RATE * COMMAND_BUFFER_MS / 1000;
+    this->cmd_ring_ = allocator.allocate(this->cmd_samples_);
+    if (this->cmd_ring_ == nullptr) {
+      ESP_LOGW(TAG, "Could not allocate the command buffer; wakes keep the greeting");
+    } else {
+      this->command_source_->add_data_callback(
+          [this](const std::vector<uint8_t> &data) { this->on_command_audio_(data); });
+    }
+  }
 }
 
 void WakeVerify::dump_config() {
@@ -58,6 +72,9 @@ void WakeVerify::dump_config() {
                 this->language_.c_str(), this->ha_token_.empty() ? "MISSING" : "set",
                 (unsigned) this->buffer_duration_ms_, (unsigned) this->post_roll_ms_, (unsigned) this->timeout_ms_,
                 (unsigned) this->decision_timeout_ms_, this->match_threshold_);
+  if (this->command_source_ != nullptr)
+    ESP_LOGCONFIG(TAG, "  Command cache: %s, lead %u ms", this->cmd_ring_ != nullptr ? "on" : "FAILED",
+                  (unsigned) this->command_lead_ms_);
   for (const auto &word : this->skip_wake_words_)
     ESP_LOGCONFIG(TAG, "  Skips: '%s'", word.c_str());
 }
@@ -79,6 +96,48 @@ void WakeVerify::on_audio_(const std::vector<uint8_t> &data) {
     }
   }
   xSemaphoreGive(this->ring_lock_);
+}
+
+void WakeVerify::on_command_audio_(const std::vector<uint8_t> &data) {
+  const int16_t *samples = reinterpret_cast<const int16_t *>(data.data());
+  size_t count = data.size() / sizeof(int16_t);
+  if (count == 0 || xSemaphoreTake(this->ring_lock_, pdMS_TO_TICKS(5)) != pdTRUE)
+    return;
+  size_t pos = this->cmd_total_ % this->cmd_samples_;
+  this->cmd_total_ += count;
+  while (count > 0) {
+    size_t chunk = std::min(count, this->cmd_samples_ - pos);
+    std::memcpy(this->cmd_ring_ + pos, samples, chunk * sizeof(int16_t));
+    samples += chunk;
+    count -= chunk;
+    pos = 0;
+  }
+  xSemaphoreGive(this->ring_lock_);
+}
+
+bool WakeVerify::has_command_audio() {
+  return this->cmd_ring_ != nullptr && this->cmd_mark_valid_ && millis() - this->cmd_mark_time_ < MAX_MARK_AGE_MS;
+}
+
+void WakeVerify::write_command_audio(ring_buffer::RingBuffer *out) {
+  if (!this->has_command_audio())
+    return;
+  this->cmd_mark_valid_ = false;
+  xSemaphoreTake(this->ring_lock_, portMAX_DELAY);
+  const uint32_t lead = SAMPLE_RATE * this->command_lead_ms_ / 1000;
+  uint32_t count = this->cmd_total_ - this->cmd_mark_ + lead;
+  const uint32_t held = std::min<uint32_t>(this->cmd_total_, this->cmd_samples_);
+  if (count > held) {
+    ESP_LOGW(TAG, "Command cache: %u ms wanted, %u ms held", (unsigned) (count / 16), (unsigned) (held / 16));
+    count = held;
+  }
+  size_t start = (this->cmd_total_ - count) % this->cmd_samples_;
+  size_t first = std::min<size_t>(count, this->cmd_samples_ - start);
+  out->write(this->cmd_ring_ + start, first * sizeof(int16_t));
+  if (count > first)
+    out->write(this->cmd_ring_, (count - first) * sizeof(int16_t));
+  xSemaphoreGive(this->ring_lock_);
+  ESP_LOGI(TAG, "Command cache: %u ms sent ahead of the live audio", (unsigned) (count / 16));
 }
 
 size_t WakeVerify::snapshot_(int16_t *out, size_t max_samples) {
@@ -103,6 +162,14 @@ bool WakeVerify::is_skipped_(const std::string &wake_word) const {
 }
 
 void WakeVerify::check(const std::string &wake_word) {
+  if (this->cmd_ring_ != nullptr && !this->waiting_) {
+    // Command cache: the command starts where this wake was detected.
+    xSemaphoreTake(this->ring_lock_, portMAX_DELAY);
+    this->cmd_mark_ = this->cmd_total_;
+    xSemaphoreGive(this->ring_lock_);
+    this->cmd_mark_time_ = millis();
+    this->cmd_mark_valid_ = true;
+  }
   if (this->mode_ == Mode::OFF || this->is_failed() || this->is_skipped_(wake_word) || this->ha_token_.empty()) {
     this->wake_trigger_.trigger(wake_word);
     return;
@@ -323,7 +390,8 @@ static const char *const STARK_TAILS[] = {"man", "maam", "mam", "men"};
 
 // Lowercase letters and digits, single spaces between words, "ok" spelled "okay", "okay now boo" (and the
 // other NABU_TAILS) read as "okay nabu", and "starkman" or "stark man" (and the other STARK_TAILS) read as
-// "star command". Other "okay, now ..." and "stark ..." speech is left alone.
+// "star command", and "r2", "r 2" or "are 2" read as "are two". Other "okay, now ..." and "stark ..." speech
+// is left alone.
 static std::vector<std::string> words_of(const std::string &s) {
   std::vector<std::string> words;
   std::string word;
@@ -352,6 +420,20 @@ static std::vector<std::string> words_of(const std::string &s) {
     if (std::find(std::begin(STARKMAN_WORDS), std::end(STARKMAN_WORDS), words[i]) != std::end(STARKMAN_WORDS)) {
       joined.push_back("star");
       joined.push_back("command");
+      continue;
+    }
+    // "Are Two" written as "R2." or "R2-D2." ("r2" then "d2"), "Are 2." or "R 2.".
+    if (words[i] == "r2") {
+      joined.push_back("are");
+      joined.push_back("two");
+      continue;
+    }
+    if (words[i] == "2") {
+      joined.push_back("two");
+      continue;
+    }
+    if (words[i] == "r" && i + 1 < words.size() && (words[i + 1] == "2" || words[i + 1] == "two")) {
+      joined.push_back("are");
       continue;
     }
     if (words[i] == "stark" && i + 1 < words.size() &&

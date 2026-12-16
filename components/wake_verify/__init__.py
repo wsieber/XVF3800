@@ -24,7 +24,7 @@ from esphome.components import micro_wake_word, microphone
 import esphome.config_validation as cv
 from esphome.const import CONF_ID, CONF_MICROPHONE, CONF_MODE, CONF_TIMEOUT
 
-AUTO_LOAD = ["json"]
+AUTO_LOAD = ["json", "ring_buffer"]
 DEPENDENCIES = ["esp32", "microphone", "micro_wake_word", "psram"]
 CODEOWNERS = ["@wsieber"]
 
@@ -40,6 +40,8 @@ CONF_SKIP_WAKE_WORDS = "skip_wake_words"
 CONF_MICRO_WAKE_WORD = "micro_wake_word"
 CONF_ON_WAKE = "on_wake"
 CONF_WAKE_WORD = "wake_word"
+CONF_COMMAND_MICROPHONE = "command_microphone"
+CONF_COMMAND_LEAD = "command_lead"
 
 wake_verify_ns = cg.esphome_ns.namespace("wake_verify")
 WakeVerify = wake_verify_ns.class_("WakeVerify", cg.Component)
@@ -70,6 +72,14 @@ CONFIG_SCHEMA = cv.Schema(
         cv.Optional(CONF_DECISION_TIMEOUT, default="1500ms"): cv.positive_time_period_milliseconds,
         cv.Optional(CONF_MATCH_THRESHOLD, default=0.75): cv.percentage,
         cv.Optional(CONF_SKIP_WAKE_WORDS, default=[]): cv.ensure_list(cv.string),
+        # Command cache: keep a longer buffer of the voice assistant's own channel from the wake's
+        # detection, so start_wake can hand the command to the voice assistant instead of a greeting.
+        cv.Optional(CONF_COMMAND_MICROPHONE): microphone.microphone_source_schema(),
+        # Audio from before the detection to include (the end of the wake phrase).
+        cv.Optional(CONF_COMMAND_LEAD, default="0ms"): cv.All(
+            cv.positive_time_period_milliseconds,
+            cv.Range(max=cv.TimePeriod(milliseconds=1000)),
+        ),
         cv.Required(CONF_ON_WAKE): automation.validate_automation(single=True),
     }
 ).extend(cv.COMPONENT_SCHEMA)
@@ -77,6 +87,9 @@ CONFIG_SCHEMA = cv.Schema(
 FINAL_VALIDATE_SCHEMA = cv.Schema(
     {
         cv.Required(CONF_MICROPHONE): microphone.final_validate_microphone_source_schema(
+            "wake_verify", sample_rate=16000
+        ),
+        cv.Optional(CONF_COMMAND_MICROPHONE): microphone.final_validate_microphone_source_schema(
             "wake_verify", sample_rate=16000
         ),
     },
@@ -91,6 +104,10 @@ async def to_code(config):
     # Passive: micro_wake_word owns starting and stopping the microphone.
     mic_source = await microphone.microphone_source_to_code(config[CONF_MICROPHONE], passive=True)
     cg.add(var.set_microphone_source(mic_source))
+    if CONF_COMMAND_MICROPHONE in config:
+        cmd_source = await microphone.microphone_source_to_code(config[CONF_COMMAND_MICROPHONE], passive=True)
+        cg.add(var.set_command_source(cmd_source))
+        cg.add(var.set_command_lead_ms(config[CONF_COMMAND_LEAD].total_milliseconds))
     mww = await cg.get_variable(config[CONF_MICRO_WAKE_WORD])
     cg.add(var.set_micro_wake_word(mww))
 
