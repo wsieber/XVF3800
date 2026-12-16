@@ -46,7 +46,7 @@ micro_wake_word:
       probability_cutoff: 0.96
     - model: .esphome/test_models/hey_uncle_fred_20261211/hey_uncle_fred.json
       id: hey_uncle_fred
-      probability_cutoff: 0.96
+      probability_cutoff: 0.93
     - model: .esphome/test_models/spock_20261211/spock.json
       id: spock
       probability_cutoff: 0.96
