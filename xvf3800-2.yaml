@@ -7,6 +7,14 @@ substitutions:
 packages:
   common: !include xvf3800/common.yaml
 
+# Command cache (from 2026-12-16, as on respeaker-xvf3800): wake_verify also buffers the voice assistant's
+# channel from each wake's detection, and start_wake hands that to the voice assistant instead of playing
+# the greeting, so the command can follow the wake word without waiting.
+wake_verify:
+  command_microphone:
+    microphone: i2s_mics
+    channels: 0
+
 micro_wake_word:
   # No VAD gate from 2026-11-27, as on respeaker-xvf3800: at 0.5 it blocked about half the Frederick
   # calls there, and a day without it gave no false fires; the speech-to-text check still drops any.

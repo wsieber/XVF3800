@@ -474,7 +474,7 @@ script:
                         switch.is_on: beam_lock_enabled
                       then:
                         - lambda: id(respeaker).lock_beam();
-                  # Command cache (wake_verify command_microphone, respeaker-xvf3800 only): the command
+                  # Command cache (wake_verify command_microphone, both XVFs from 2026-12-16): the command
                   # spoken since the wake was detected is buffered, so skip the greeting and hand it to the
                   # voice assistant ahead of the live audio. Say the wake word and command in one breath.
                   - if:

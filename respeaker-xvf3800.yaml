@@ -7,7 +7,7 @@ substitutions:
 packages:
   common: !include xvf3800/common.yaml
 
-# Command cache, this unit only (from 2026-12-16): wake_verify also buffers the voice assistant's channel
+# Command cache (from 2026-12-16; xvf3800-2 too since the same day): wake_verify also buffers the voice assistant's channel
 # from each wake's detection, and start_wake hands that to the voice assistant instead of playing the
 # greeting, so the command can follow the wake word without waiting.
 wake_verify:
