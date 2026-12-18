@@ -15,7 +15,7 @@ substitutions:
   wake_verify_mode: "off"
   ha_url: http://192.168.41.246:8125
   # Local OpenAI-compatible engine: about 0.1 s per clip, against 0.5-0.9 s for Home Assistant Cloud.
-  wake_verify_stt_engine: stt.local_openai_stt_01kzy1n06w2wwwr48498tgcd40
+  wake_verify_stt_engine: stt.local_openai_stt_01ma01vnmwsr8wzpsq6dcg2k3q
 
 external_components:
   - source:

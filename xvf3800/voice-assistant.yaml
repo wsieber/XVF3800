@@ -241,7 +241,17 @@ micro_wake_word:
                     # wake. That includes a wake that would stop a running assistant or an
                     # announcement, so a false fire mid-conversation no longer cuts it off. Stop
                     # skips the check and stops at once.
+                    # The ring lights at detection (from 2026-12-17), not after the check: with
+                    # the command cache nothing else marks the wake until the check is done.
+                    # wake_check_led_watchdog undoes it if the check rejects the wake.
                     else:
+                      - if:
+                          condition:
+                            lambda: return id(voice_assistant_phase) == ${voice_assist_idle_phase_id};
+                          then:
+                            - lambda: id(voice_assistant_phase) = ${voice_assist_waiting_for_command_phase_id};
+                            - script.execute: control_leds
+                            - script.execute: wake_check_led_watchdog
                       - wake_verify.check:
                           wake_word: !lambda return wake_word;
               else:
@@ -434,6 +444,23 @@ interval:
             - micro_wake_word.start:
 
 script:
+  # Started with the early LEDs at detection. start_wake stops it, so if it runs out the check rejected
+  # the wake: a short red blip, then the ring goes back to idle. 2.5 s is past the 1.5 s decision timeout.
+  - id: wake_check_led_watchdog
+    mode: restart
+    then:
+      - delay: 2500ms
+      - if:
+          condition:
+            lambda: return id(voice_assistant_phase) == ${voice_assist_waiting_for_command_phase_id};
+          then:
+            - logger.log: "Wake check rejected the wake: LEDs back to idle"
+            - lambda: id(voice_assistant_phase) = ${voice_assist_error_phase_id};
+            - script.execute: control_leds
+            - delay: 500ms
+            - lambda: id(voice_assistant_phase) = ${voice_assist_idle_phase_id};
+            - script.execute: control_leds
+
   # What a checked wake does, run by wake_verify's on_wake with the checked wake word: stop a running
   # assistant or an announcement, or else play the wake greeting and start the voice assistant.
   - id: start_wake
@@ -441,6 +468,7 @@ script:
     parameters:
       wake_word: string
     then:
+      - script.stop: wake_check_led_watchdog
       - if:
           condition:
             voice_assistant.is_running:
