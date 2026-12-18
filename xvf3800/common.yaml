@@ -83,6 +83,12 @@ wake_verify:
   match_threshold: 0.65
   # Okay Nabu is checked too: it takes other "Okay ..." words. Stop only runs during timers and replies.
   skip_wake_words: ["Stop"]
+  # Cohere hears Spock as "Spark." every time (0.60, rejected; 2026-12-17).
+  aliases:
+    Spock: ["spark"]
+    # From 2026-12-18. Cohere writes "Mister Spock" as "Mr. Spock."; these cover the other spellings.
+    Hey Spock: ["hey spark"]
+    Mr Spock: ["mister spock", "mister spark", "mr spark"]
   on_wake:
     - script.execute:
         id: start_wake

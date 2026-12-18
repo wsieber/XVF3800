@@ -23,6 +23,7 @@ micro_wake_word:
     # From 2026-12-14 (rollback from Voice Support to the speech-to-text check): Kenobi and Hey
     # Mycroft from the base package removed and Are Two dropped (back 2026-12-16), to make room for the words added
     # under Voice Support (Hey Frederick, Hey Fred, Hey Uncle Fred, Spock) at their unchecked cutoffs.
+    # (Spock replaced by Hey Spock and Mr Spock 2026-12-18, below.)
     - id: !remove kenobi
     - id: !remove hey_mycroft
     # Star Command removed 2026-12-16 at the user's request (Are Two back in its slot; same model size).
@@ -35,9 +36,8 @@ micro_wake_word:
     # 0.98 and window 5. Offline it also fires on "Yo Fred" and plain "Frederick".
     # 0.94 from 2026-12-01 (window still 5): all 8 calls in the first round scored exactly 0.98 and a
     # few were missed. Computer and Frederick were removed the same day to free flash (96.3% full).
-    - model: .esphome/test_models/yo_frederick_20261130/yo_frederick.json
-      id: yo_frederick
-      probability_cutoff: 0.94
+    # Yo Frederick removed 2026-12-18 at the user's request, to make flash room for Hey Spock + Mr Spock
+    # (with it the build overflowed app0 by 0x16a30).
     - model: .esphome/test_models/hey_frederick_20261208/hey_frederick.json
       id: hey_frederick
       probability_cutoff: 0.98
@@ -46,7 +46,14 @@ micro_wake_word:
       probability_cutoff: 0.96
     - model: .esphome/test_models/hey_uncle_fred_20261211/hey_uncle_fred.json
       id: hey_uncle_fred
-      probability_cutoff: 0.93
-    - model: .esphome/test_models/spock_20261211/spock.json
-      id: spock
-      probability_cutoff: 0.96
+      probability_cutoff: 0.95
+    # Spock removed 2026-12-18 at the user's request, replaced by Hey Spock and Mr Spock (Wake Word
+    # Studio runs 2026-12-17 and 2026-12-18, local and unpublished). The Studio picked 0.99; the test set had
+    # no false accepts from 0.92 (Hey Spock) and 0.91 (Mr Spock), so both start at 0.95.
+    # Mr Spock is said "Mister Spock": the trainer's TTS reads "Mr" that way.
+    - model: .esphome/test_models/hey_spock_20261217/hey_spock.json
+      id: hey_spock
+      probability_cutoff: 0.95
+    - model: .esphome/test_models/mr_spock_20261218/mr_spock.json
+      id: mr_spock
+      probability_cutoff: 0.95

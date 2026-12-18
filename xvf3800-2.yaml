@@ -30,13 +30,7 @@ micro_wake_word:
     # its manifest 0.98 and window 7 (first tried 2026-11-06, dropped 2026-12-14 for flash room).
     - model: .esphome/test_models/are_two_20261102/are_two.json
       id: are_two
-    # Trial from 2026-12-01, local and unpublished: Yo Frederick, Wake Word Studio 2026-11-30 21:36 UTC
-    # run (75k/80k, sha256 ea75b98d…, Studio score 0.145), at 0.94 and window 5 as on respeaker-xvf3800,
-    # where its first round scored exactly 0.98 every time and a few calls were missed at that cutoff.
-    # Computer and Frederick were removed the same day, as there, to free flash.
-    - model: .esphome/test_models/yo_frederick_20261130/yo_frederick.json
-      id: yo_frederick
-      probability_cutoff: 0.94
+    # Yo Frederick removed 2026-12-18 at the user's request, for flash room for Hey Spock + Mr Spock (as on .183).
     - model: .esphome/test_models/hey_frederick_20261208/hey_frederick.json
       id: hey_frederick
       probability_cutoff: 0.98
@@ -46,6 +40,12 @@ micro_wake_word:
     - model: .esphome/test_models/hey_uncle_fred_20261211/hey_uncle_fred.json
       id: hey_uncle_fred
       probability_cutoff: 0.93
-    - model: .esphome/test_models/spock_20261211/spock.json
-      id: spock
-      probability_cutoff: 0.96
+    # Spock removed 2026-12-18 at the user's request, replaced by Hey Spock and Mr Spock as on .183
+    # (Wake Word Studio runs 2026-12-17 and 2026-12-18, local and unpublished), both at 0.95.
+    # Mr Spock is said "Mister Spock": the trainer's TTS reads "Mr" that way.
+    - model: .esphome/test_models/hey_spock_20261217/hey_spock.json
+      id: hey_spock
+      probability_cutoff: 0.95
+    - model: .esphome/test_models/mr_spock_20261218/mr_spock.json
+      id: mr_spock
+      probability_cutoff: 0.95

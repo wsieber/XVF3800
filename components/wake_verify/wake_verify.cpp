@@ -161,6 +161,15 @@ bool WakeVerify::is_skipped_(const std::string &wake_word) const {
   return false;
 }
 
+float WakeVerify::word_score_(const std::string &transcript, const std::string &wake_word) const {
+  float score = match_score(transcript, wake_word);
+  for (const auto &alias : this->aliases_) {
+    if (alias.first == wake_word)
+      score = std::max(score, match_score(transcript, alias.second));
+  }
+  return score;
+}
+
 void WakeVerify::check(const std::string &wake_word) {
   if (this->cmd_ring_ != nullptr && !this->waiting_) {
     // Command cache: the command starts where this wake was detected.
@@ -261,11 +270,11 @@ void WakeVerify::run_check_(Job &job) {
   if (!this->transcribe_(text, elapsed, peak, clip_s, reason)) {
     ESP_LOGW(TAG, "'%s' not checked, waking anyway: %s", job.wake_word.c_str(), reason.c_str());
   } else {
-    float detected_score = match_score(text, job.wake_word);
+    float detected_score = this->word_score_(text, job.wake_word);
     std::string best_word;
     float best_score = 0.0f;
     for (const auto &candidate : job.candidates) {
-      float score = match_score(text, candidate);
+      float score = this->word_score_(text, candidate);
       if (score > best_score) {
         best_score = score;
         best_word = candidate;
